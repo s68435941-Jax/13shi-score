@@ -88,9 +88,8 @@ function score(r,c){
   r.empty=!r.det.length&&!r.ps.some(p=>r.b[p]);
   for(const p of r.ps)r.d[p]=round(r.d[p])}
 const round=n=>Math.round(n*100)/100||0;
-// 最大輸家先付給最大贏家，轉帳筆數最多是人數減一
+// 輸的人全部付給最大贏家，最大贏家再分給其他贏家。同分時取名單較前面的人，每支手機結果相同
 function settle(v){
-  const L=v.P.map(p=>({id:p.id,c:Math.round(v.tot[p.id]*100)})),out=[];
-  let W=L.filter(x=>x.c>0),D=L.filter(x=>x.c<0);
-  while(W.length&&D.length){W.sort((a,b)=>b.c-a.c);D.sort((a,b)=>a.c-b.c);const w=W[0],d=D[0],m=Math.min(w.c,-d.c);out.push({from:d.id,to:w.id,amt:m/100});w.c-=m;d.c+=m;W=W.filter(x=>x.c>0);D=D.filter(x=>x.c<0)}
-  return out}
+  const L=v.P.map(p=>({id:p.id,s:v.tot[p.id]})).sort((a,b)=>b.s-a.s),top=L[0];
+  if(!top||top.s<=0)return{top:null,pays:[],gets:[]};
+  return{top:top.id,pays:L.filter(x=>x.s<0).reverse().map(x=>({from:x.id,to:top.id,amt:-x.s})),gets:L.slice(1).filter(x=>x.s>0).map(x=>({from:top.id,to:x.id,amt:x.s}))}}

@@ -62,9 +62,8 @@ function now(r){
 const table=r=>`<section><h2>這一局的結果</h2>${r.empty?'<p class="dim">還沒有人打槍或收獎金。</p>':''}<div class="list">${r.det.map(x=>`<div class="row"><span>${nm(x.w)} 打槍 ${nm(x.l)}</span><span>${x.p} 分</span></div>`).join('')}${r.ps.filter(p=>r.b[p]).map(p=>`<div class="row"><span>${nm(p)} 特殊牌型 ${r.b[p]} 次</span><span>每家 ${round(r.b[p]*V.c.ptGun)} 分</span></div>`).join('')}</div></section>`
 function log(){const L=[...V.rounds].reverse().filter(r=>!r.live||!r.empty);
   return`<section><h2>${L.length?`已記 ${L.length} 局`:'還沒有紀錄'}</h2>${L.length?'':'<p class="dim">記下第一局後會列在這裡，房主可以回頭修改。</p>'}${L.map(r=>`<div class="rd"><div class="head"><h3>第 ${idx(r.no)} 局${r.hr?`，${nm(r.hr)}全壘打`:''}</h3>${host?`<span><button data-a="fix" data-v="${r.no}">修改</button>${r.live?'':` <button data-a="del" data-v="${r.no}">刪除</button>`}</span>`:''}</div><div class="cells" style="--n:${Math.min(r.ps.length,6)}">${r.ps.map(p=>`<div><span>${nm(p)}</span><b class="${cls(r.d[p])}">${sg(r.d[p])}</b></div>`).join('')}</div></div>`).join('')}</section>`}
-function pay(){const T=settle(V);
-  return`<section><h2>${T.length?'這樣結最省事':'目前大家打平'}</h2>
-  <div>${T.map(t=>`<div class="pay"><span>${nm(t.from)}</span><b>${t.amt} 分<small>付給</small></b><span>${nm(t.to)}</span></div>`).join('')}</div></section>
+function pay(){const T=settle(V),row=t=>`<div class="pay"><span>${nm(t.from)}</span><b>${t.amt} 分<small>付給</small></b><span>${nm(t.to)}</span></div>`;
+  return`${T.top?`<section><h2>輸的人先付給${nm(T.top)}</h2><div>${T.pays.map(row).join('')}</div></section>${T.gets.length?`<section><h2>${nm(T.top)}再轉給其他贏家</h2><div>${T.gets.map(row).join('')}</div></section>`:''}`:'<section><h2>目前大家打平</h2></section>'}
   <section><h2>總分</h2><div class="list">${[...V.P].sort((a,b)=>V.tot[b.id]-V.tot[a.id]).map(p=>`<div class="row"><span>${esc(p.name)}</span><b class="${cls(V.tot[p.id])}">${sg(V.tot[p.id])} 分</b></div>`).join('')}</div>
   <button class="key" data-a="copypay">複製結算，貼到群組</button></section>`}
 function set(){const c=V.c,I=(k,l)=>`<label class="set" for="c-${k}"><span>${l}</span><input id="c-${k}" data-c="${k}" type="number" inputmode="decimal" min="0" step="any" value="${c[k]}"></label>`,
@@ -123,6 +122,7 @@ function goNext(){sheet='';draw();const r=at();if(!host||!r?.live||r.ps.length<2
   const x={};for(const d of r.det)x[PAIR(d.w,d.l)]=d.w<d.l?3:-3;
   put('f:'+r.no,{at:Date.now(),ps:r.ps,x,b:Object.fromEntries(r.ps.filter(p=>r.b[p]).map(p=>[p,r.b[p]]))});scrollTo(0,0)}
 
+const line=t=>`${V.by[t.from].name} 付 ${V.by[t.to].name} ${t.amt} 分`;
 const act={
   tab:v=>{tab=v;if(v==='now')cur=lastMax;render();scrollTo(0,0)},
   who:v=>{if(!host||!at()?.ps.includes(v))return;who=v;tab='now';render()},
@@ -140,7 +140,7 @@ const act={
   backup:()=>{const k=ls.get('key:'+code);copy(url()+'-'+k.d+'.'+k.pub,'已複製，請自己收好')},
   invite:()=>{sheet='invite';draw()},close:()=>{sheet='';draw()},
   share:async()=>{if(navigator.share)try{return await navigator.share({title:'十三支計分',text:'十三支計分，房號 '+fmt(code),url:url()})}catch(e){if(e.name==='AbortError')return}copy(url(),'已複製連結')},
-  copypay:()=>copy(['十三支結算，共 '+V.rounds.filter(r=>!r.live||!r.empty).length+' 局',...[...V.P].sort((a,b)=>V.tot[b.id]-V.tot[a.id]).map(p=>`${p.name}：${sg(V.tot[p.id])} 分`),'',...settle(V).map(t=>`${V.by[t.from].name} 付 ${V.by[t.to].name} ${t.amt} 分`)].join('\n'),'已複製結算'),
+  copypay:()=>copy(['十三支結算，共 '+V.rounds.filter(r=>!r.live||!r.empty).length+' 局',...[...V.P].sort((a,b)=>V.tot[b.id]-V.tot[a.id]).map(p=>`${p.name}：${sg(V.tot[p.id])} 分`),...(T=>T.top?['','輸的人先付給 '+V.by[T.top].name,...T.pays.map(line),...(T.gets.length?['',V.by[T.top].name+' 再轉給其他贏家',...T.gets.map(line)]:[])]:[])(settle(V))].join('\n'),'已複製結算'),
   open:v=>{location.hash=v},
   leave:()=>{N?.snap();setTimeout(()=>{history.replaceState(null,'',location.href.split('#')[0]);location.reload()},150)}
 };

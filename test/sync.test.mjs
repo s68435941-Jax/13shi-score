@@ -14,7 +14,9 @@ const J=(p,f,x)=>p.evaluate(f,x);const seat=(p,n)=>p.locator('.chips button',{ha
 async function same(ps,ms=9000){const t=Date.now();for(;;){const d=await Promise.all(ps.map(dig));if(new Set(d).size===1)return Date.now()-t;if(Date.now()-t>ms)throw Error('not converged '+d);await wait(50)}}
 
 const step=m=>console.log('ok',m);
-{const p=await phone(U);for(const[n,win]of[[4,9],[5,12]])assert.deepEqual(await J(p,n=>{const ps=[...'abcdef'].slice(0,n),r={ps,x:{},b:{}};ps.slice(1).forEach(q=>r.x['a:'+q]=3);score(r,DEF);return Object.values(r.d)},n),[win,...Array(n-1).fill(-3)]);step('home run: 4 players 9, 5 players 12')}
+{const p=await phone(U);for(const[n,win]of[[4,9],[5,12]])assert.deepEqual(await J(p,n=>{const ps=[...'abcdef'].slice(0,n),r={ps,x:{},b:{}};ps.slice(1).forEach(q=>r.x['a:'+q]=3);score(r,DEF);return Object.values(r.d)},n),[win,...Array(n-1).fill(-3)]);step('home run: 4 players 9, 5 players 12');
+const st=o=>J(p,o=>{const T=settle({P:Object.keys(o).map(id=>({id})),tot:o});return[...T.pays,...T.gets].map(t=>t.from+'>'+t.to+t.amt).join()},o);
+assert.equal(await st({w:4,x:1,y:-2,z:-3}),'z>w3,y>w2,w>x1');assert.equal(await st({y:-6,a:3,b:3}),'y>a6,a>b3');assert.equal(await st({a:0,b:0}),'');step('settlement through top winner')}
 const A=await phone(U);await A.fill('#myname','阿傑');await tap(A,'#new button');await A.waitForSelector('.qr svg');const link=A.url();await A.screenshot({path:process.env.SHOTS+'invite.png'});await tap(A,'[data-a=close]');await wait(500);
 const ph=[A];for(const n of['小美','大雄','阿明']){const p=await phone(link,n==='小美'?'dark':'light');await p.waitForSelector('#joinname');await p.fill('#joinname',n);if(n==='小美')await p.screenshot({path:process.env.SHOTS+'join.png'});await tap(p,'#joinf button');await p.waitForSelector('#board .seat');ph.push(p)}
 await wait(800);await same(ph);const[a,m,d,k]=ph;
