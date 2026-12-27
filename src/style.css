@@ -36,14 +36,12 @@ section{display:grid;gap:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{border-radius:22px}
 .chips .sel{background:var(--red);border-color:var(--red);color:#fff}
-.vs{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
-.vs .head b{font-size:18px;overflow-wrap:anywhere}
-.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.four.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.four button{padding:0 2px;min-height:52px}
-.four .w{background:var(--red);border-color:var(--red);color:#fff}
-.four .l{background:var(--key);border-color:var(--key);color:var(--keyink)}
-.link{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:4px;font-weight:500;color:var(--dim);font-size:14px}
+.vss{gap:0}
+.vs{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:8px;align-items:center}
+.vs b{font-size:18px;overflow-wrap:anywhere}
+.vs button{padding:0 2px;min-height:52px}
+.vs .w{background:var(--red);border-color:var(--red);color:#fff}
+.vs .l{background:var(--key);border-color:var(--key);color:var(--keyink)}
 .bonus{background:var(--soft);border-radius:12px;padding:16px}
 .tap{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.5fr);gap:10px;align-items:center}
 .tap button{min-height:72px;font-size:20px}
@@ -53,7 +51,6 @@ section{display:grid;gap:12px}
 .list{display:grid}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);min-height:44px}
 .row>*{overflow-wrap:anywhere}
-.row .miss{color:var(--win);font-weight:600}
 .pos{color:var(--win)}
 .note{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:15px}
 /* history */
@@ -66,7 +63,6 @@ section{display:grid;gap:12px}
 .pay b{font-size:24px;color:var(--win);text-align:center;font-variant-numeric:tabular-nums}.pay b small{display:block;font-size:13px;color:var(--dim);font-weight:500}
 .pay span:last-child{text-align:right}
 .set{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center}
-.set.two{grid-template-columns:minmax(0,1fr) 116px 84px}
 /* nav */
 .foot{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom,0px);z-index:3}
 .foot>*{max-width:680px;margin-inline:auto}

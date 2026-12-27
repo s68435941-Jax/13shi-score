@@ -1,5 +1,8 @@
 /* ===== 計分核心：純函式，不碰畫面 ===== */
-const DEF={base:1,gunMode:'x',gun:2,hrMode:'x',hr:2,bonus:3,rate:1};
+// ptGun：打槍一家收幾分，獎金一次也是這個分數。ptHr：全壘打時每家付的總分，取代打槍的分數
+const DEF={ptGun:1,ptHr:3};
+// 舊版房間留下的規則：仍然轉送，讓新舊手機的資料一致，但不再影響分數
+const OLD=/^(base|gun|hr|bonus|rate|gunMode|hrMode)$/;
 const PAIR=(a,b)=>a<b?a+':'+b:b+':'+a;
 const enc=new TextEncoder(),dec=new TextDecoder(),LOW='abcdefghijkmnpqrstuvwxyz23456789',AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -46,7 +49,7 @@ function valid(k,v){
   if(typeof k!=='string'||k.length>60)return false;const p=k.split(':'),n=p.length,rn=s=>/^[1-9]\d{0,3}$/.test(s||''),ob=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
   const num=(lo,hi,x=v)=>typeof x==='number'&&x>=lo&&x<=hi,int=(lo,hi,x=v)=>Number.isInteger(x)&&num(lo,hi,x),pr=(a,b)=>isId(a)&&isId(b)&&a<b;
   switch(p[0]){
-    case'c':return n===2&&(p[1]==='at'?num(0,1e15):p[1]==='gunMode'||p[1]==='hrMode'?v==='x'||v==='+':Object.hasOwn(DEF,p[1])&&num(0,1e6));
+    case'c':return n===2&&(p[1]==='at'?num(0,1e15):OLD.test(p[1])?v==='x'||v==='+'||num(0,1e6):Object.hasOwn(DEF,p[1])&&num(0,1e6));
     case'p':return n===2&&isId(p[1])&&ob(v)&&typeof v.n==='string'&&v.n.trim().length>0&&v.n.length<=12&&Number.isFinite(v.o);
     case'q':return n===2&&isId(p[1])&&(typeof v==='boolean'||v==='out');
     case'w':case'g':return n===2&&isId(p[1])&&(isId(v)||(v===null&&p[0]==='g'));
@@ -75,24 +78,19 @@ function view(s){
   const d=s.dev,me=d===H?H:by[pid(d)]&&!by[pid(d)].out?pid(d):null;
   const asks=Object.values(W).filter(e=>by[e.v]&&e.v!==H&&!(G[e.d]&&G[e.d].t>e.t)).map(e=>({dev:e.d,pid:e.v}));
   return{c,P,by,rounds:all.filter(r=>!r.del),tot,no,me,isHost:d===H,asks,ask:W[d],said:G[d],every}}
-// res(r,a,b)：a 對 b 的淨勝墩數。3＝三墩全贏（打槍），-3＝被打槍
-function res(r,a,b){const v=r.x[PAIR(a,b)];return v===undefined?null:a<b?v:-v||0}
-function gunPts(c){const b=3*c.base;return c.gunMode==='x'?b*c.gun:b+c.gun}
-function hrPts(c){const g=gunPts(c);return c.hrMode==='x'?g*c.hr:g+c.hr}
+// res(r,a,b)：a 打槍 b 為 1，被打槍為 -1，都沒有為 0。資料裡以 3／-3 記打槍，舊版的輸贏墩數不計分
+function res(r,a,b){const v=r.x[PAIR(a,b)]||0;return Math.abs(v)<3?0:(a<b?v:-v)/3}
 function score(r,c){
-  const n=r.ps.length;r.d={};r.det=[];r.miss=0;r.ps.forEach(p=>r.d[p]=0);
-  r.hr=n>=3?r.ps.find(a=>r.ps.every(b=>a===b||res(r,a,b)===3))||null:null;
-  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=r.ps[i],b=r.ps[j],v=res(r,a,b);
-    if(v===null){r.miss++;r.det.push({a,b,v});continue}
-    const w=v>=0?a:b,g=Math.abs(v)===3,p=g?(r.hr===w?hrPts(c):gunPts(c)):Math.abs(v)*c.base;
-    r.d[w]+=p;r.d[w===a?b:a]-=p;r.det.push({a,b,v,p})}
-  for(const p of r.ps){const k=r.b[p]*c.bonus;if(k)for(const q of r.ps)if(q!==p){r.d[p]+=k;r.d[q]-=k}}
-  r.empty=r.miss===n*(n-1)/2&&!r.ps.some(p=>r.b[p]);
+  r.d={};r.det=[];r.ps.forEach(p=>r.d[p]=0);
+  r.hr=r.ps.length>=3?r.ps.find(a=>r.ps.every(b=>a===b||res(r,a,b)===1))||null:null;
+  for(const w of r.ps)for(const l of r.ps)if(w!==l&&res(r,w,l)===1){const p=r.hr===w?c.ptHr:c.ptGun;r.d[w]+=p;r.d[l]-=p;r.det.push({w,l,p})}
+  for(const p of r.ps){const k=r.b[p]*c.ptGun;if(k)for(const q of r.ps)if(q!==p){r.d[p]+=k;r.d[q]-=k}}
+  r.empty=!r.det.length&&!r.ps.some(p=>r.b[p]);
   for(const p of r.ps)r.d[p]=round(r.d[p])}
 const round=n=>Math.round(n*100)/100||0;
-// 最大欠款者先付給最大贏家，轉帳筆數最多是人數減一
+// 最大輸家先付給最大贏家，轉帳筆數最多是人數減一
 function settle(v){
-  const L=v.P.map(p=>({id:p.id,c:Math.round(v.tot[p.id]*v.c.rate*100)})),out=[];
+  const L=v.P.map(p=>({id:p.id,c:Math.round(v.tot[p.id]*100)})),out=[];
   let W=L.filter(x=>x.c>0),D=L.filter(x=>x.c<0);
   while(W.length&&D.length){W.sort((a,b)=>b.c-a.c);D.sort((a,b)=>a.c-b.c);const w=W[0],d=D[0],m=Math.min(w.c,-d.c);out.push({from:d.id,to:w.id,amt:m/100});w.c-=m;d.c+=m;W=W.filter(x=>x.c>0);D=D.filter(x=>x.c<0)}
   return out}
