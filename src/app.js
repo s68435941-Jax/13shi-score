@@ -49,13 +49,13 @@ const asks=()=>host?V.asks.map(a=>`<div class="note"><p><b>有支手機說自己
 function now(r){
   if(r.ps.length<2)return asks()+`<section><h2>第 ${idx(r.no)} 局</h2><p>目前上場 ${r.ps.length} 人。${host?'按上方「邀請」把連結傳給朋友，或到「設定」新增沒帶手機的人。':'等其他人加入就可以開始。'}</p>${host?'<button class="key" data-a="invite">邀請朋友</button>':''}</section>`;
   if(!r.ps.includes(who))return`<section><h2>第 ${idx(r.no)} 局，你這局休息</h2><p class="dim">要上場請房主到「設定」把你加回來。</p></section>`+table(r);
-  const opp=r.ps.filter(p=>p!==who),B=(a,v,l,c)=>{const s=res(r,who,a)===v;return`<button data-a="vs" data-o="${a}" data-v="${v}" aria-label="${l} ${nm(a)}" aria-pressed="${s}" class="${s?c:''}">${l}</button>`};
+  const opp=r.ps.filter(p=>p!==who);
   const old=!r.live,b=r.b[who],get=b*V.c.ptGun*(r.ps.length-1);
   return asks()+`<section><div class="head"><h2>${old?'修改':''}第 ${idx(r.no)} 局，${nm(who)}的牌</h2></div>
   ${host?`<div class="chips" role="group" aria-label="幫誰輸入">${r.ps.map(p=>`<button data-a="who" data-v="${p}" class="${p===who?'sel':''}">${nm(p)}${p===me?'（我）':''}</button>`).join('')}</div>`:''}
-  <p class="dim">沒有打槍就不用按。其中一人按就好，對方手機會自動顯示相反結果。再按一次可取消。${host?'':'填完等房主換下一局。'}</p></section>
+  <p class="dim">你打槍誰就按誰，沒有就不用按。對方手機會顯示被你打槍，再按一次可取消。${host?'要取消別人的打槍，先在上面切換到打槍的那個人。':'按錯的話請按的人取消，或找房主改。'}${host?'':'填完等房主換下一局。'}</p></section>
   ${r.hr?`<p class="note"><b>${nm(r.hr)} 全壘打！</b>每家付 ${V.c.ptHr} 分</p>`:''}
-  <section class="vss">${opp.map(o=>`<div class="vs"><b>對 ${nm(o)}</b>${B(o,1,'打槍','w')}${B(o,-1,'被打槍','l')}</div>`).join('')}</section>
+  <section class="vss">${opp.map(o=>{const v=res(r,who,o);return`<div class="vs"><b>對 ${nm(o)}</b>${v<0?`<span class="hit">被${nm(o)}打槍</span>`:`<button data-a="vs" data-o="${o}" aria-pressed="${v>0}" aria-label="打槍 ${nm(o)}" class="${v>0?'w':''}">打槍</button>`}</div>`}).join('')}</section>
   <section class="bonus"><h2>${nm(who)}的特殊牌型</h2><p class="dim">按一下向每家收一次獎金，每次 ${V.c.ptGun} 分</p>
   <div class="tap"><button data-a="bonus" data-v="-1" aria-label="少收一次" ${b?'':'disabled'}>−</button><output>${b}<small> 次</small></output><button class="plus" data-a="bonus" data-v="1">＋1 次</button></div>
   <p class="dim">${b?`共收 ${round(get)} 分。`:''}彩金 1 次，彩金鐵支 3 次，五枚 3 次，彩金五枚 5 次</p></section>`+table(r)}
@@ -126,7 +126,8 @@ const line=t=>`${V.by[t.from].name} 付 ${V.by[t.to].name} ${t.amt} 分`;
 const act={
   tab:v=>{tab=v;if(v==='now')cur=lastMax;render();scrollTo(0,0)},
   who:v=>{if(!host||!at()?.ps.includes(v))return;who=v;tab='now';render()},
-  vs:(v,b)=>{const o=b.dataset.o,x=res(at(),who,o)===+v?null:3*v*(who<o?1:-1);change('x',PAIR(who,o),()=>x)},
+  // 被對方打槍時不能反過來按，要由對方或房主先取消
+  vs:(v,b)=>{const o=b.dataset.o,x=res(at(),who,o);if(x<0)return;change('x',PAIR(who,o),()=>x?null:who<o?3:-3)},
   bonus:v=>{const r=at();if(r.b[who]+ +v<0)return;change('b',who,o=>(o||0)+ +v-Math.min(0,r.raw[who]||0))},
   next:()=>{if(at().empty){sheet='next';draw()}else goNext()},nextok:goNext,
   live:()=>{cur=lastMax;who=null;render();scrollTo(0,0)},

@@ -20,8 +20,9 @@ assert.equal(await st({w:4,x:1,y:-2,z:-3}),'z>w3,y>w2,w>x1');assert.equal(await 
 const A=await phone(U);await A.fill('#myname','阿傑');await tap(A,'#new button');await A.waitForSelector('.qr svg');const link=A.url();await A.screenshot({path:process.env.SHOTS+'invite.png'});await tap(A,'[data-a=close]');await wait(500);
 const ph=[A];for(const n of['小美','大雄','阿明']){const p=await phone(link,n==='小美'?'dark':'light');await p.waitForSelector('#joinname');await p.fill('#joinname',n);if(n==='小美')await p.screenshot({path:process.env.SHOTS+'join.png'});await tap(p,'#joinf button');await p.waitForSelector('#board .seat');ph.push(p)}
 await wait(800);await same(ph);const[a,m,d,k]=ph;
-await vs(a,'小美','打槍');await vs(a,'大雄','打槍');await vs(k,'阿傑','被打槍');await vs(k,'大雄','被打槍');for(let i=0;i<3;i++)await tap(m,'.plus');
-await wait(500);await same(ph);const exp={'阿傑':6,'小美':6,'大雄':-5,'阿明':-7};for(const p of ph)assert.deepEqual(await tot(p),exp);step('round 1 scoring on every phone');
+await vs(a,'小美','打槍');await vs(a,'大雄','打槍');await vs(a,'阿明','打槍');await vs(d,'阿明','打槍');for(let i=0;i<3;i++)await tap(m,'.plus');
+await wait(500);await same(ph);const exp={'阿傑':6,'小美':6,'大雄':-5,'阿明':-7};for(const p of ph)assert.deepEqual(await tot(p),exp);assert.equal(await k.locator('.vs button').count(),1);assert.match(await k.locator('.vs').first().textContent(),/被阿傑打槍/);assert.equal(await k.getByText('被打槍',{exact:true}).count(),0);
+await J(k,()=>act.vs('',{dataset:{o:S.host}}));await wait(200);for(const p of ph)assert.deepEqual(await tot(p),exp);await k.screenshot({path:process.env.SHOTS+'hit.png'});step('round 1 scoring on every phone; beaten player sees status and cannot flip it');
 await a.screenshot({path:process.env.SHOTS+'now.png'});await m.screenshot({path:process.env.SHOTS+'dark.png'});
 // player UI
 assert.equal(await m.locator('[data-a=next],.chips').filter({visible:true}).count(),0);await tap(m,'nav [data-v=set]');assert.equal(await m.locator('[data-c],[data-a=rest],#add').count(),0);await m.screenshot({path:process.env.SHOTS+'pset.png'});await tap(m,'nav [data-v=now]');step('player has no host controls');

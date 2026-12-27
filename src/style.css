@@ -37,11 +37,11 @@ section{display:grid;gap:12px}
 .chips button{border-radius:22px}
 .chips .sel{background:var(--red);border-color:var(--red);color:#fff}
 .vss{gap:0}
-.vs{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:8px;align-items:center}
+.vs{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,auto);gap:12px;min-height:73px;align-items:center}
 .vs b{font-size:18px;overflow-wrap:anywhere}
 .vs button{padding:0 2px;min-height:52px}
 .vs .w{background:var(--red);border-color:var(--red);color:#fff}
-.vs .l{background:var(--key);border-color:var(--key);color:var(--keyink)}
+.vs .hit{font-weight:600;text-align:right;overflow-wrap:anywhere;padding-block:13px}
 .bonus{background:var(--soft);border-radius:12px;padding:16px}
 .tap{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.5fr);gap:10px;align-items:center}
 .tap button{min-height:72px;font-size:20px}
