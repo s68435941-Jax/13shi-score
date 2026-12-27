@@ -1,0 +1,51 @@
+import {chromium} from 'playwright-core';import http from 'http';import fs from 'fs';import {createRequire} from 'module';import assert from 'assert';
+const rq=createRequire(import.meta.url),{WebSocketServer,createWebSocketStream}=rq('ws');const am=rq('aedes');
+const mk=async()=>am.Aedes?.createBroker?await am.Aedes.createBroker():(am.default||am)();
+const socks=new Set();const brk=await Promise.all([mk(),mk()]);
+const ws=brk.map((b,i)=>{const w=new WebSocketServer({port:9101+i,handleProtocols:()=>'mqtt'});w.on('connection',c=>{socks.add(c);const s=createWebSocketStream(c);s.on('error',()=>{});b.handle(s)});return w});
+http.createServer((q,r)=>{r.setHeader('content-type','text/html; charset=utf-8');r.end(fs.readFileSync(new URL('../index.html',import.meta.url)))}).listen(9100);
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const errs=[];
+const U='http://localhost:9100/',ctxs=[];
+async function phone(u,scheme='light'){const c=await b.newContext({viewport:{width:375,height:740},deviceScaleFactor:2,colorScheme:scheme,locale:'zh-TW'});ctxs.push(c);await c.addInitScript(()=>{window.S13_BROKERS=['ws://localhost:9101/','ws://localhost:9102/']});const p=await c.newPage();p.setDefaultTimeout(5000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));await p.goto(u);return p}
+const tap=(p,s)=>p.click(s),vs=async(p,name,l)=>p.locator('.vs',{hasText:'對 '+name}).getByRole('button',{name:l,exact:true}).click();
+const tot=p=>p.evaluate(()=>Object.fromEntries(V.P.map(x=>[x.name,V.tot[x.id]])));
+const dig=p=>p.evaluate(()=>S.digest());const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const J=(p,f,x)=>p.evaluate(f,x);const seat=(p,n)=>p.locator('.chips button',{hasText:n}).click();
+async function same(ps,ms=9000){const t=Date.now();for(;;){const d=await Promise.all(ps.map(dig));if(new Set(d).size===1)return Date.now()-t;if(Date.now()-t>ms)throw Error('not converged '+d);await wait(50)}}
+
+const step=m=>console.log('ok',m);
+const A=await phone(U);await A.fill('#myname','阿傑');await tap(A,'#new button');await A.waitForSelector('.qr svg');const link=A.url();await A.screenshot({path:process.env.SHOTS+'invite.png'});await tap(A,'[data-a=close]');await wait(500);
+const ph=[A];for(const n of['小美','大雄','阿明']){const p=await phone(link,n==='小美'?'dark':'light');await p.waitForSelector('#joinname');await p.fill('#joinname',n);if(n==='小美')await p.screenshot({path:process.env.SHOTS+'join.png'});await tap(p,'#joinf button');await p.waitForSelector('#board .seat');ph.push(p)}
+await wait(800);await same(ph);const[a,m,d,k]=ph;
+await vs(a,'小美','打槍');await vs(a,'大雄','打槍');await vs(k,'阿傑','被打槍');await vs(m,'大雄','贏 1 墩');await vs(k,'大雄','被打槍');await m.getByText('有平墩').click();await vs(m,'阿明','平手');for(let i=0;i<3;i++)await tap(m,'.plus');
+await wait(500);await same(ph);const exp={'阿傑':27,'小美':16,'大雄':-16,'阿明':-27};for(const p of ph)assert.deepEqual(await tot(p),exp);step('round 1 scoring on every phone');
+await a.screenshot({path:process.env.SHOTS+'now.png'});await m.screenshot({path:'dark.png'});
+// player UI
+assert.equal(await m.locator('[data-a=next],.chips').filter({visible:true}).count(),0);await tap(m,'nav [data-v=set]');assert.equal(await m.locator('[data-c],[data-a=rest],#add').count(),0);await m.screenshot({path:process.env.SHOTS+'pset.png'});await tap(m,'nav [data-v=now]');step('player has no host controls');
+// attack from a modified client
+const ids=await J(a,()=>Object.fromEntries(V.P.map(p=>[p.name,p.id])));
+await J(m,async ids=>{S.put('c:base',100);S.put('q:'+ids['阿明'],'out');S.put('p:'+ids['大雄'],{n:'駭客',o:1});S.put('x:1:'+PAIR(ids['大雄'],ids['阿明']),-3);S.put('b:1:'+ids['阿明'],50);S.put('f:1',{at:1,ps:[],x:{},b:{}});S.put('g:'+S.dev,ids['阿傑']);
+  await N.edit([...S.m.values()].filter(e=>e.d===S.dev));const t=Date.now()+1e6;await N.send({k:'e',f:'zz',p:[],e:[['c:base',77,t,S.host,'AAAA'],['c:gun',9,t,S.host,[...S.m.values()].find(e=>e.d===S.host).s]]},'/m')},ids);
+await wait(900);for(const p of ph){assert.deepEqual(await tot(p),exp);assert.equal(await J(p,()=>V.c.base+V.c.gun),3);assert.equal(await J(p,()=>V.P.map(x=>x.name).join()),'阿傑,小美,大雄,阿明')}step('forged settings / other players / rounds ignored everywhere');
+// next round, host only; late edit to closed round ignored
+await J(m,()=>act.next());await wait(200);assert.equal(await J(a,()=>V.no),1);
+await tap(a,'[data-a=next]');await wait(500);await same(ph);assert.equal(await J(k,()=>V.no),2);assert.deepEqual(await tot(k),exp);step('host closes round');
+await J(m,async ids=>{S.put('x:1:'+PAIR(S.dev,ids['阿傑']),3);await N.snap()},ids);await wait(500);assert.deepEqual(await tot(k),exp);
+// host edits old round, then back
+await tap(a,'nav [data-v=log]');await a.locator('[data-a=fix]').last().click();await seat(a,'小美');await vs(a,'阿明','贏 1 墩');await wait(500);assert.equal((await tot(k))['小美'],17);assert.equal(await m.locator('[data-a=fix]').count(),0);await vs(a,'阿明','贏 1 墩');await vs(a,'阿明','平手').catch(()=>{});await tap(a,'[data-a=live]');step('host edits closed round');
+// outage, offline edits, reconnect
+for(const s of socks)s.terminate();ws.forEach(w=>w.close());socks.clear();await wait(200);await vs(d,'阿傑','贏 1 墩');await vs(k,'小美','打槍');await tap(k,'.plus');await tap(k,'.plus');await a.reload();await a.waitForSelector('#board .seat');assert.equal(await J(a,()=>host),true);await vs(a,'阿明','打槍');
+brk.forEach((x,i)=>{const w=new WebSocketServer({port:9101+i,handleProtocols:()=>'mqtt'});w.on('connection',c=>{socks.add(c);const s=createWebSocketStream(c);s.on('error',()=>{});x.handle(s)})});
+await wait(3000);await same(ph,30000);assert.equal(await J(a,i=>V.rounds.at(-1).b[i],ids['阿明']),2);assert.equal(await J(d,()=>Object.keys(V.rounds.at(-1).x).length),3);step('offline edits merge; host survives reload');
+// host adds phoneless player; new phone claims; host allows
+await tap(a,'nav [data-v=set]');await a.fill('#newname','志明');await tap(a,'#add button');await a.selectOption('#c-gunMode','+');await a.fill('#c-gun','5');await a.locator('#c-gun').blur();await wait(500);assert.equal(await J(k,()=>gunPts(V.c)),8);await a.screenshot({path:process.env.SHOTS+'set.png',fullPage:true});
+const z=await phone(link);await z.waitForSelector('[data-a=be]');await z.locator('[data-a=be]',{hasText:'志明'}).click();await z.getByText('等房主允許').first().waitFor();await z.screenshot({path:process.env.SHOTS+'wait.png'});await a.locator('[data-a=deny]').click();await z.getByText('沒有允許').waitFor();await wait(20);await z.locator('[data-a=be]',{hasText:'志明'}).click();await tap(a,'nav [data-v=now]');await a.locator('[data-a=allow]').waitFor();await a.screenshot({path:'ask.png'});await tap(a,'[data-a=allow]');await z.waitForSelector('#board .seat');await vs(z,'阿傑','贏 1 墩');await wait(400);assert.equal(await J(a,()=>V.rounds.at(-1).ps.length),5);assert.equal(await J(a,()=>{const p=V.P.find(p=>p.name==='志明').id;return res(V.rounds.at(-1),p,V.me)}),1);step('claim, deny, allow');
+// rest / remove / undo
+await tap(a,'nav [data-v=set]');await a.locator(`[data-a=out][data-v="${ids['大雄']}"]`).click();await d.getByText('已把你移出').waitFor();await tap(a,'[data-a=undo]');await d.waitForSelector('#board .seat',{state:'visible'});await a.locator(`[data-a=rest][data-v="${ids['大雄']}"]`).click();await d.getByText('你這局休息').waitFor();step('remove, undo, rest');
+// backup link gives host in a fresh browser; bad key refused
+const bk=await J(a,()=>{const k=ls.get('key:'+code);return url()+'-'+k.d+'.'+k.pub});await wait(3500);const before=await tot(a);for(const c of ctxs.splice(0))await c.close();
+const h=await phone(bk);await h.waitForSelector('#board .seat');await wait(500);assert.equal(await J(h,()=>host),true);assert.equal(h.url(),link);assert.deepEqual(await tot(h),before);
+const bad=await phone(link.split('#')[0]+'#ABCDEFGHJK-'+bk.split('-').pop());await bad.getByText('連結可能不完整').waitFor();step('backup link restores host with everyone else gone');
+await tap(h,'nav [data-v=log]');await h.locator('[data-a=del]').first().click();assert.equal(await J(h,()=>V.rounds.length),1);await tap(h,'[data-a=undo]');assert.equal(await J(h,()=>V.rounds.length),2);
+await h.setViewportSize({width:320,height:640});for(const t of['now','log','pay','set']){await tap(h,`nav [data-v=${t}]`);assert(await J(h,()=>document.documentElement.scrollWidth<=innerWidth),t+' overflow')}
+console.log('errors',errs.filter(e=>!/WebSocket/.test(e)));console.log('ALL OK');await b.close();process.exit(0);
