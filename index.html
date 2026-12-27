@@ -62,6 +62,7 @@ section{display:grid;gap:12px}
 .rd .cells{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;text-align:center}
 .rd .cells span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;color:var(--dim)}
 .rd .cells b{font-size:20px;font-variant-numeric:tabular-nums}
+.old{display:grid;gap:22px;padding:8px 0 14px}
 /* settle */
 .pay{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:18px}
 .pay b{font-size:24px;color:var(--win);text-align:center;font-variant-numeric:tabular-nums}.pay b small{display:block;font-size:13px;color:var(--dim);font-weight:500}
@@ -2416,6 +2417,7 @@ async function openKey(k){const r=un64(k.pub);return crypto.subtle.importKey('jw
 /* 資料表：每個「鍵＋裝置」一格，同一格以時間較新者為準。
    c:*      規則（房主）             q:玩家   休息／移出（房主）
    f:局     已結束的牌局（房主）     g:裝置   允許某支手機代表某玩家（房主）
+   s:局     從這一局起是新的一場，並記下前一場結束時的規則（房主）
    p:玩家   名字（本人或房主）       w:裝置   想接手某玩家（該裝置）
    x:局:a:b 這一局的對戰（a、b 或房主）  b:局:玩家 這一局的獎金次數（本人或房主，各裝置相加） */
 class Store{
@@ -2452,34 +2454,38 @@ function valid(k,v){
     case'q':return n===2&&isId(p[1])&&(typeof v==='boolean'||v==='out');
     case'w':case'g':return n===2&&isId(p[1])&&(isId(v)||(v===null&&p[0]==='g'));
     case'f':return n===2&&rn(p[1])&&ob(v)&&Number.isFinite(v.at)&&Array.isArray(v.ps)&&v.ps.length<=12&&v.ps.every(isId)&&ob(v.x)&&ob(v.b)&&Object.entries(v.x).every(([q,x])=>pr(...q.split(':'))&&int(-3,3,x))&&Object.entries(v.b).every(([q,x])=>isId(q)&&int(0,999,x));
+    case's':return n===2&&rn(p[1])&&ob(v)&&Number.isFinite(v.at)&&ob(v.c)&&Object.keys(DEF).every(q=>num(0,1e6,v.c[q]));
     case'x':return n===4&&rn(p[1])&&pr(p[2],p[3])&&(v===null||int(-3,3));
     case'b':return n===3&&rn(p[1])&&isId(p[2])&&int(-999,999);
   }return false}
 // 權限在這裡判斷：每支手機都用同一套規則，不合權限的資料一律不採計
 function view(s){
-  const c={...DEF},H=s.host,E=[...s.m.values()],G={},W={},Q={},F=new Map(),best={},bon={};
-  for(const e of E)if(e.d===H){const i=e.k.slice(2);if(e.k[0]==='g')G[i]=e;else if(e.k[0]==='c')c[i]=e.v;else if(e.k[0]==='q')Q[i]=e.v;else if(e.k[0]==='f')F.set(+i,e.v)}
+  const c={...DEF},H=s.host,E=[...s.m.values()],G={},W={},Q={},F=new Map(),T=[],best={},bon={};
+  for(const e of E)if(e.d===H){const i=e.k.slice(2);if(e.k[0]==='g')G[i]=e;else if(e.k[0]==='c')c[i]=e.v;else if(e.k[0]==='q')Q[i]=e.v;else if(e.k[0]==='f')F.set(+i,e.v);else if(e.k[0]==='s'&&!e.v.del)T.push({no:+i,c:e.v.c})}
+  T.sort((a,b)=>a.no-b.no);const from=T.at(-1)?.no||1;
   const pid=d=>d!==H&&G[d]?.v||d,no=Math.max(0,...F.keys())+1;
   for(const e of E){const p=e.k.split(':'),who=pid(e.d),h=e.d===H;
     if(p[0]==='w'&&p[1]===e.d&&!h)W[e.d]=e;
     const ok=p[0]==='p'?h||who===p[1]:p[0]==='x'?+p[1]===no&&(h||who===p[2]||who===p[3]):p[0]==='b'?+p[1]===no&&(h||who===p[2]):false;if(!ok)continue;
     if(p[0]==='b')bon[p[2]]=(bon[p[2]]||0)+e.v;
     else{const o=best[e.k];if(!o||e.t>o.t||(e.t===o.t&&e.d>o.d))best[e.k]=e}}
-  const used=new Set([...F.values()].flatMap(f=>f.del?[]:f.ps)),every=[],live={no,live:true,x:{},raw:bon};
+  const used=new Set([...F].flatMap(([n,f])=>f.del||n<from?[]:f.ps)),every=[],live={no,live:true,x:{},raw:bon};
   for(const[k,e]of Object.entries(best)){if(k[0]==='p'){const id=k.slice(2);every.push({id,name:e.v.n.trim(),o:id===H?-1:e.v.o,rest:!!Q[id],out:Q[id]==='out',used:used.has(id)})}else if(e.v!==null)live.x[k.split(':').slice(2).join(':')]=e.v}
   every.sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
   const P=every.filter(p=>!p.out||p.used),by=Object.fromEntries(every.map(p=>[p.id,p])),tot={};P.forEach(p=>tot[p.id]=0);
   live.ps=P.filter(p=>!p.rest).map(p=>p.id);
-  const all=[...F].sort((a,b)=>a[0]-b[0]).map(([no,f])=>({no,del:!!f.del,x:f.x,raw:f.b,ps:f.ps.filter(p=>by[p])}));if(c.at!==undefined)all.push(live);
-  for(const r of all){r.b={};r.ps.forEach(p=>r.b[p]=Math.max(0,r.raw[p]||0));score(r,c);if(!r.del)for(const p of r.ps)tot[p]+=r.d[p]}
-  for(const p in tot)tot[p]=round(tot[p]);
+  const all=[...F].sort((a,b)=>a[0]-b[0]).map(([no,f])=>({no,at:f.at,del:!!f.del,x:f.x,raw:f.b,ps:f.ps.filter(p=>by[p])}));if(c.at!==undefined)all.push(live);
+  // 分場：每一場各自從零計分；已結束的場次沿用當時的規則，之後改設定不會動到
+  const games=[...T.map(t=>({c:t.c,rounds:[]})),{c,rounds:[]}],keep=all.filter(r=>!r.del);
+  for(const r of keep){const g=T.filter(t=>t.no<=r.no).length,G=games[g];r.game=g+1;r.i=G.rounds.push(r);r.b={};r.ps.forEach(p=>r.b[p]=Math.max(0,r.raw[p]||0));score(r,G.c)}
+  games.forEach((g,i)=>{const now=i===games.length-1;g.no=i+1;g.P=now?P:every.filter(p=>g.rounds.some(r=>r.ps.includes(p.id)));g.tot=now?tot:{};g.P.forEach(p=>g.tot[p.id]=round(g.rounds.reduce((s,r)=>s+(r.d[p.id]||0),0)))});
   const d=s.dev,me=d===H?H:by[pid(d)]&&!by[pid(d)].out?pid(d):null;
   const asks=Object.values(W).filter(e=>by[e.v]&&e.v!==H&&!(G[e.d]&&G[e.d].t>e.t)).map(e=>({dev:e.d,pid:e.v}));
-  return{c,P,by,rounds:all.filter(r=>!r.del),tot,no,me,isHost:d===H,asks,ask:W[d],said:G[d],every}}
+  return{c,P,by,rounds:games.at(-1).rounds,all:keep,game:games.at(-1),past:games.slice(0,-1),from,tot,no,me,isHost:d===H,asks,ask:W[d],said:G[d],every}}
 // res(r,a,b)：a 打槍 b 為 1，被打槍為 -1，都沒有為 0。資料裡以 3／-3 記打槍，舊版的輸贏墩數不計分
 function res(r,a,b){const v=r.x[PAIR(a,b)]||0;return Math.abs(v)<3?0:(a<b?v:-v)/3}
 function score(r,c){
-  r.d={};r.det=[];r.ps.forEach(p=>r.d[p]=0);
+  r.c=c;r.d={};r.det=[];r.ps.forEach(p=>r.d[p]=0);
   r.hr=r.ps.length>=3?r.ps.find(a=>r.ps.every(b=>a===b||res(r,a,b)===1))||null:null;
   for(const w of r.ps)for(const l of r.ps)if(w!==l&&res(r,w,l)===1){const p=r.hr===w?c.ptHr:c.ptGun;r.d[w]+=p;r.d[l]-=p;r.det.push({w,l,p})}
   for(const p of r.ps){const k=r.b[p]*c.ptGun;if(k)for(const q of r.ps)if(q!==p){r.d[p]+=k;r.d[q]-=k}}
@@ -2552,20 +2558,21 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'
 const ls={get(k,d=null){try{return JSON.parse(localStorage.getItem('s13b:'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('s13b:'+k,JSON.stringify(v))}catch{}}};
 const clean=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,''),okCode=c=>/^[A-HJ-NP-Z2-9]{10}$/.test(c);
 const sg=n=>n>0?'+'+n:String(n),cls=n=>n>0?'pos':'neg';
-let code='',S,N,V,me=null,host=false,tab='now',cur=0,who=null,sheet='',late=false,lastMax=0;
+let code='',S,N,V,me=null,host=false,tab='now',cur=0,who=null,sheet='',late=false,seen=new Set(),lastGame=0,lastMax=0;
 
 function save(){ls.set('room:'+code,S.pack())}
 function put(...kv){const out=[];for(let i=0;i<kv.length;i+=2)out.push(S.put(kv[i],kv[i+1]));S.prune();N.edit(out);refresh()}
-const at=()=>V.rounds.find(r=>r.no===cur);
+const at=()=>V.all.find(r=>r.no===cur);
 // 改一局：進行中的局各自記；已結束的局由房主重新簽一份完整結果
 function change(kind,key,fn){const r=at();if(!r)return;
   if(r.live)return put(kind+':'+r.no+':'+key,fn(S.own(kind+':'+r.no+':'+key)));
   if(!host)return;const f=structuredClone(S.own('f:'+r.no)),v=fn(f[kind][key]);if(v===null)delete f[kind][key];else f[kind][key]=v;put('f:'+r.no,f)}
 function refresh(){V=view(S);me=V.me;host=V.isHost;N.me=me;const live=V.c.at===undefined?0:V.no;
-  if(live!==lastMax){if(!cur||cur===lastMax||!at()){cur=live;if(lastMax&&live>lastMax&&tab==='now')toast('現在是第 '+idx(live)+' 局')}lastMax=live}
+  if(live!==lastMax){if(!cur||cur===lastMax||!at()){cur=live;if(lastMax&&live>lastMax&&(tab==='now'||V.game.no>lastGame))toast(V.game.no>lastGame?'新的一場開始了，分數從零算':'現在是第 '+idx(live)+' 局')}lastMax=live}
+  lastGame=V.game.no;
   if(!at())cur=live;
   render();if(sheet==='next'&&!at()?.empty){sheet='';draw()}}
-const idx=no=>V.rounds.findIndex(r=>r.no===no)+1,nm=id=>esc(V.by[id]?.name??'?');
+const idx=no=>V.all.find(r=>r.no===no)?.i,nm=id=>esc(V.by[id]?.name??'?');
 
 // 手指按著時不重畫，否則按鈕會在放開前被換掉而漏點；內容沒變也不重畫
 let down=0,again=false;
@@ -2599,24 +2606,30 @@ function now(r){
   if(r.ps.length<2)return asks()+`<section><h2>第 ${idx(r.no)} 局</h2><p>目前上場 ${r.ps.length} 人。${host?'按上方「邀請」把連結傳給朋友，或到「設定」新增沒帶手機的人。':'等其他人加入就可以開始。'}</p>${host?'<button class="key" data-a="invite">邀請朋友</button>':''}</section>`;
   if(!r.ps.includes(who))return`<section><h2>第 ${idx(r.no)} 局，你這局休息</h2><p class="dim">要上場請房主到「設定」把你加回來。</p></section>`+table(r);
   const opp=r.ps.filter(p=>p!==who);
-  const old=!r.live,b=r.b[who],get=b*V.c.ptGun*(r.ps.length-1);
-  return asks()+`<section><div class="head"><h2>${old?'修改':''}第 ${idx(r.no)} 局，${nm(who)}的牌</h2></div>
+  const old=!r.live,b=r.b[who],get=b*r.c.ptGun*(r.ps.length-1);
+  return asks()+`<section><div class="head"><h2>${old?'修改':''}${r.game!==V.game.no?`第 ${r.game} 場`:''}第 ${idx(r.no)} 局，${nm(who)}的牌</h2></div>
   ${host?`<div class="chips" role="group" aria-label="幫誰輸入">${r.ps.map(p=>`<button data-a="who" data-v="${p}" class="${p===who?'sel':''}">${nm(p)}${p===me?'（我）':''}</button>`).join('')}</div>`:''}
   <p class="dim">你打槍誰就按誰，沒有就不用按。對方手機會顯示被你打槍，再按一次可取消。${host?'要取消別人的打槍，先在上面切換到打槍的那個人。':'按錯的話請按的人取消，或找房主改。'}${host?'':'填完等房主換下一局。'}</p></section>
-  ${r.hr?`<p class="note"><b>${nm(r.hr)} 全壘打！</b>每家付 ${V.c.ptHr} 分</p>`:''}
+  ${r.hr?`<p class="note"><b>${nm(r.hr)} 全壘打！</b>每家付 ${r.c.ptHr} 分</p>`:''}
   <section class="vss">${opp.map(o=>{const v=res(r,who,o);return`<div class="vs"><b>對 ${nm(o)}</b>${v<0?`<span class="hit">被${nm(o)}打槍</span>`:`<button data-a="vs" data-o="${o}" aria-pressed="${v>0}" aria-label="打槍 ${nm(o)}" class="${v>0?'w':''}">打槍</button>`}</div>`}).join('')}</section>
-  <section class="bonus"><h2>${nm(who)}的特殊牌型</h2><p class="dim">按一下向每家收一次獎金，每次 ${V.c.ptGun} 分</p>
+  <section class="bonus"><h2>${nm(who)}的特殊牌型</h2><p class="dim">按一下向每家收一次獎金，每次 ${r.c.ptGun} 分</p>
   <div class="tap"><button data-a="bonus" data-v="-1" aria-label="少收一次" ${b?'':'disabled'}>−</button><output>${b}<small> 次</small></output><button class="plus" data-a="bonus" data-v="1">＋1 次</button></div>
   <p class="dim">${b?`共收 ${round(get)} 分。`:''}彩金 1 次，彩金鐵支 3 次，五枚 3 次，彩金五枚 5 次</p></section>`+table(r)}
-const table=r=>`<section><h2>這一局的結果</h2>${r.empty?'<p class="dim">還沒有人打槍或收獎金。</p>':''}<div class="list">${r.det.map(x=>`<div class="row"><span>${nm(x.w)} 打槍 ${nm(x.l)}</span><span>${x.p} 分</span></div>`).join('')}${r.ps.filter(p=>r.b[p]).map(p=>`<div class="row"><span>${nm(p)} 特殊牌型 ${r.b[p]} 次</span><span>每家 ${round(r.b[p]*V.c.ptGun)} 分</span></div>`).join('')}</div></section>`
-function log(){const L=[...V.rounds].reverse().filter(r=>!r.live||!r.empty);
-  return`<section><h2>${L.length?`已記 ${L.length} 局`:'還沒有紀錄'}</h2>${L.length?'':'<p class="dim">記下第一局後會列在這裡，房主可以回頭修改。</p>'}${L.map(r=>`<div class="rd"><div class="head"><h3>第 ${idx(r.no)} 局${r.hr?`，${nm(r.hr)}全壘打`:''}</h3>${host?`<span><button data-a="fix" data-v="${r.no}">修改</button>${r.live?'':` <button data-a="del" data-v="${r.no}">刪除</button>`}</span>`:''}</div><div class="cells" style="--n:${Math.min(r.ps.length,6)}">${r.ps.map(p=>`<div><span>${nm(p)}</span><b class="${cls(r.d[p])}">${sg(r.d[p])}</b></div>`).join('')}</div></div>`).join('')}</section>`}
-function pay(){const T=settle(V),row=t=>`<div class="pay"><span>${nm(t.from)}</span><b>${t.amt} 分<small>付給</small></b><span>${nm(t.to)}</span></div>`;
+const table=r=>`<section><h2>這一局的結果</h2>${r.empty?'<p class="dim">還沒有人打槍或收獎金。</p>':''}<div class="list">${r.det.map(x=>`<div class="row"><span>${nm(x.w)} 打槍 ${nm(x.l)}</span><span>${x.p} 分</span></div>`).join('')}${r.ps.filter(p=>r.b[p]).map(p=>`<div class="row"><span>${nm(p)} 特殊牌型 ${r.b[p]} 次</span><span>每家 ${round(r.b[p]*r.c.ptGun)} 分</span></div>`).join('')}</div></section>`
+const real=g=>g.rounds.filter(r=>!r.live||!r.empty),hm=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+const rows=L=>[...L].reverse().map(r=>`<div class="rd"><div class="head"><h3>第 ${r.i} 局${r.hr?`，${nm(r.hr)}全壘打`:''}</h3>${host?`<span><button data-a="fix" data-v="${r.no}">修改</button>${r.live?'':` <button data-a="del" data-v="${r.no}">刪除</button>`}</span>`:''}</div><div class="cells" style="--n:${Math.min(r.ps.length,6)}">${r.ps.map(p=>`<div><span>${nm(p)}</span><b class="${cls(r.d[p])}">${sg(r.d[p])}</b></div>`).join('')}</div></div>`).join('');
+function bill(g){const T=settle(g),row=t=>`<div class="pay"><span>${nm(t.from)}</span><b>${t.amt} 分<small>付給</small></b><span>${nm(t.to)}</span></div>`;
   return`${T.top?`<section><h2>輸的人先付給${nm(T.top)}</h2><div>${T.pays.map(row).join('')}</div></section>${T.gets.length?`<section><h2>${nm(T.top)}再轉給其他贏家</h2><div>${T.gets.map(row).join('')}</div></section>`:''}`:'<section><h2>目前大家打平</h2></section>'}
-  <section><h2>總分</h2><div class="list">${[...V.P].sort((a,b)=>V.tot[b.id]-V.tot[a.id]).map(p=>`<div class="row"><span>${esc(p.name)}</span><b class="${cls(V.tot[p.id])}">${sg(V.tot[p.id])} 分</b></div>`).join('')}</div>
-  <button class="key" data-a="copypay">複製結算，貼到群組</button></section>`}
+  <section><h2>總分</h2><div class="list">${[...g.P].sort((a,b)=>g.tot[b.id]-g.tot[a.id]).map(p=>`<div class="row"><span>${esc(p.name)}</span><b class="${cls(g.tot[p.id])}">${sg(g.tot[p.id])} 分</b></div>`).join('')}</div>
+  <button class="key" data-a="copypay" data-v="${g.no}">複製結算，貼到群組</button></section>`}
+function log(){const L=real(V.game),n=V.past.length;
+  return`<section><h2>${n?`第 ${n+1} 場，`:''}${L.length?`已記 ${L.length} 局`:'還沒有紀錄'}</h2>${L.length?'':'<p class="dim">記下第一局後會列在這裡，房主可以回頭修改。</p>'}
+  ${host&&L.length?'<button data-a="newgame">開始新的一場，分數歸零</button>':''}${rows(L)}</section>
+  ${n?`<section><h2>之前的場次</h2>${[...V.past].reverse().map(g=>{const R=real(g),o=seen.has(g.no);return`<div class="rd"><div class="head"><div><h3>第 ${g.no} 場，${R.length} 局</h3>${R.length?`<p class="dim">${hm(R[0].at)} 到 ${hm(R.at(-1).at)}</p>`:''}</div><button data-a="game" data-v="${g.no}" aria-expanded="${o}">${o?'收起':'查看'}</button></div>
+  ${o?`<div class="old">${R.length?bill(g)+`<section><h2>每一局</h2><div>${rows(R)}</div></section>`:''}${host&&g.no===n?'<button data-a="rejoin">接回這一場繼續記</button>':''}</div>`:''}</div>`}).join('')}</section>`:''}`}
+function pay(){const n=V.past.length;return(n?`<section><h2>第 ${n+1} 場結算</h2><p class="dim">只算這一場。之前的場次在「紀錄」。</p>${real(V.game).length?'':`<button data-a="past" data-v="${n}">看第 ${n} 場的結算</button>`}</section>`:'')+(n&&!real(V.game).length?'':bill(V.game))}
 function set(){const c=V.c,I=(k,l)=>`<label class="set" for="c-${k}"><span>${l}</span><input id="c-${k}" data-c="${k}" type="number" inputmode="decimal" min="0" step="any" value="${c[k]}"></label>`,
-  rules=host?`<p class="dim">全房間共用，修改後之前的局也會重算。</p>${I('ptGun','打槍幾分')}${I('ptHr','全壘打每家幾分')}<p class="note" id="eg">${eg()}</p>`:`<p class="note">${eg()}</p><p class="dim">只有房主能修改規則、換下一局和改之前的局。</p>`;
+  rules=host?`<p class="dim">全房間共用，修改後這一場的每一局都會重算，之前的場次不變。</p>${I('ptGun','打槍幾分')}${I('ptHr','全壘打每家幾分')}<p class="note" id="eg">${eg()}</p>`:`<p class="note">${eg()}</p><p class="dim">只有房主能修改規則、換下一局和改之前的局。</p>`;
   return asks()+`<section><h2>計分規則</h2>${rules}</section>
   <section><h2>${host?'玩家':'你的名字'}</h2>${host?'<p class="dim">休息的人這一局起不列入，之前的分數會保留。</p>':''}${(host?V.every:V.every.filter(p=>p.id===me)).map(p=>p.out?`<div class="row"><span class="dim">${esc(p.name)}（已移出）</span><button data-a="rest" data-v="${p.id}" style="flex:none">恢復</button></div>`:`<div class="row"><input id="n-${p.id}" aria-label="玩家名字" data-n="${p.id}" maxlength="12" value="${esc(p.name)}">${host?`<button data-a="rest" data-v="${p.id}" style="flex:none">${p.rest?'上場':'休息'}</button>${p.id===me?'':`<button data-a="out" data-v="${p.id}" style="flex:none">移出</button>`}`:''}</div>`).join('')}
   ${host?`<form id="add"><label for="newname">新增沒帶手機的人</label><div class="row" style="border:0;padding:0"><input id="newname" maxlength="12" autocomplete="off" placeholder="名字"><button style="flex:none">新增</button></div></form>`:''}</section>
@@ -2659,18 +2672,21 @@ function remember(){ls.set('rooms',[{c:code,t:Date.now()},...ls.get('rooms',[]).
 
 /* 彈出頁與提示 */
 const url=()=>location.href.split('#')[0]+'#'+code;
-function draw(){const e=$('#sheet');e.hidden=!sheet;if(!sheet)return e.innerHTML='';
+function draw(){const e=$('#sheet');e.hidden=!sheet;if(sheet)$('#toast').hidden=true;if(!sheet)return e.innerHTML='';
   let h='';
   if(sheet==='invite'){const q=qrcode(0,'M');q.addData(url());q.make();const local=!/^https?:$/.test(location.protocol);
     h=`<h2>邀請朋友加入</h2>${local?'<p class="note">目前是直接開電腦裡的檔案，朋友的手機打不開。先把網頁放上網路，再從那個網址開房間。</p>':`<div class="qr">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div>`}<p class="code">${fmt(code)}</p><p class="dim">用手機相機掃描，或開啟同一個網址輸入房號。加入的人只能填自己這一局的結果，規則和舊局只有房主能改。</p>${local?'':'<button class="key" data-a="share">傳送連結</button>'}<button data-a="close">關閉</button>`}
   if(sheet==='next'){h=`<h2>這局沒有人打槍或收獎金</h2><p class="dim">換局後其他人就不能再填這一局，你之後可以到「紀錄」修改。</p><button class="key" data-a="nextok">沒錯，下一局</button><button data-a="close">再等一下</button>`}
+  if(sheet==='newgame'){const l=V.all.at(-1);h=`<h2>結束第 ${V.game.no} 場，開始新的一場？</h2><p>大家的分數會從零開始，玩家和計分設定不變。這一場的 ${real(V.game).length} 局和結算會留在「紀錄」，隨時可以查看。</p>${l.live&&!l.empty?`<p class="note">第 ${l.i} 局還在進行，會先記到這一場。請確認大家都按完了。</p>`:''}<button data-a="close">先不要</button><button class="key" data-a="newok">開始新的一場</button>`}
   e.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;e.querySelector('button')?.focus({preventScroll:true})}
 let tt,undo;function toast(m,u){undo=u;const e=$('#toast');e.hidden=false;e.innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">復原</button>':''}`;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,u?7000:2500)}
 async function copy(t,m){let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}toast(ok?m:'無法複製，請長按選取')}
-function goNext(){sheet='';draw();const r=at();if(!host||!r?.live||r.ps.length<2)return;who=null;tab='now';
-  const x={};for(const d of r.det)x[PAIR(d.w,d.l)]=d.w<d.l?3:-3;
-  put('f:'+r.no,{at:Date.now(),ps:r.ps,x,b:Object.fromEntries(r.ps.filter(p=>r.b[p]).map(p=>[p,r.b[p]]))});scrollTo(0,0)}
-
+const seal=r=>{const x={};for(const d of r.det)x[PAIR(d.w,d.l)]=d.w<d.l?3:-3;return{at:Date.now(),ps:r.ps,x,b:Object.fromEntries(r.ps.filter(p=>r.b[p]).map(p=>[p,r.b[p]]))}};
+function goNext(){sheet='';draw();const r=at();if(!host||!r?.live||r.ps.length<2)return;who=null;tab='now';put('f:'+r.no,seal(r));scrollTo(0,0)}
+// 一律先結束目前這一局再開新場，斷線手機晚到的舊紀錄才不會跑進新的一場
+function newGame(){sheet='';draw();const r=V.all.at(-1);if(!host||!real(V.game).length)return;who=null;tab='now';cur=lastMax;
+  const k='s:'+(r.no+1),v={at:Date.now(),c:{ptGun:V.c.ptGun,ptHr:V.c.ptHr}};put('f:'+r.no,{...seal(r),del:r.empty},k,v);scrollTo(0,0);toast('新的一場開始了',()=>rejoin(k))}
+function rejoin(k='s:'+V.from){const v=S.own(k);if(host&&v&&!v.del){put(k,{...v,del:true});toast('已接回，分數繼續累計',()=>put(k,v))}}
 const line=t=>`${V.by[t.from].name} 付 ${V.by[t.to].name} ${t.amt} 分`;
 const act={
   tab:v=>{tab=v;if(v==='now')cur=lastMax;render();scrollTo(0,0)},
@@ -2690,7 +2706,9 @@ const act={
   backup:()=>{const k=ls.get('key:'+code);copy(url()+'-'+k.d+'.'+k.pub,'已複製，請自己收好')},
   invite:()=>{sheet='invite';draw()},close:()=>{sheet='';draw()},
   share:async()=>{if(navigator.share)try{return await navigator.share({title:'十三支計分',text:'十三支計分，房號 '+fmt(code),url:url()})}catch(e){if(e.name==='AbortError')return}copy(url(),'已複製連結')},
-  copypay:()=>copy(['十三支結算，共 '+V.rounds.filter(r=>!r.live||!r.empty).length+' 局',...[...V.P].sort((a,b)=>V.tot[b.id]-V.tot[a.id]).map(p=>`${p.name}：${sg(V.tot[p.id])} 分`),...(T=>T.top?['','輸的人先付給 '+V.by[T.top].name,...T.pays.map(line),...(T.gets.length?['',V.by[T.top].name+' 再轉給其他贏家',...T.gets.map(line)]:[])]:[])(settle(V))].join('\n'),'已複製結算'),
+  copypay:v=>{const g=[...V.past,V.game][v-1],T=settle(g);copy([(V.past.length?`十三支第 ${g.no} 場結算`:'十三支結算')+'，共 '+real(g).length+' 局',...[...g.P].sort((a,b)=>g.tot[b.id]-g.tot[a.id]).map(p=>`${p.name}：${sg(g.tot[p.id])} 分`),...(T.top?['','輸的人先付給 '+V.by[T.top].name,...T.pays.map(line),...(T.gets.length?['',V.by[T.top].name+' 再轉給其他贏家',...T.gets.map(line)]:[])]:[])].join('\n'),'已複製結算')},
+  newgame:()=>{sheet='newgame';draw()},newok:newGame,rejoin:()=>rejoin(),
+  game:v=>{seen.has(+v)?seen.delete(+v):seen.add(+v);render()},past:v=>{seen.add(+v);act.tab('log')},
   open:v=>{location.hash=v},
   leave:()=>{N?.snap();setTimeout(()=>{history.replaceState(null,'',location.href.split('#')[0]);location.reload()},150)}
 };

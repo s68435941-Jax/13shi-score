@@ -58,6 +58,7 @@ section{display:grid;gap:12px}
 .rd .cells{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;text-align:center}
 .rd .cells span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;color:var(--dim)}
 .rd .cells b{font-size:20px;font-variant-numeric:tabular-nums}
+.old{display:grid;gap:22px;padding:8px 0 14px}
 /* settle */
 .pay{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:18px}
 .pay b{font-size:24px;color:var(--win);text-align:center;font-variant-numeric:tabular-nums}.pay b small{display:block;font-size:13px;color:var(--dim);font-weight:500}
